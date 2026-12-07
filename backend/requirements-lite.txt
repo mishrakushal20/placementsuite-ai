@@ -1,0 +1,15 @@
+# Lightweight install for small hosts (e.g. free-tier Render, 512 MB RAM).
+# Identical to requirements.txt minus sentence-transformers and scikit-learn
+# (which pull in PyTorch, ~2 GB). Use this together with GEMINI_API_KEY:
+# Gemini does the grading, and the fallback evaluator uses token overlap.
+fastapi
+uvicorn[standard]
+sqlalchemy==2.0.55
+psycopg2-binary==2.9.10
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt==4.0.1
+pymupdf
+python-multipart
+python-dotenv
+pydantic

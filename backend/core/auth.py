@@ -3,9 +3,11 @@ from datetime import datetime, timedelta
 from fastapi import HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-# 🔐 Config
-SECRET_KEY = "placementsuite_secret_key"
-ALGORITHM = "HS256"
+from core.config import JWT_SECRET_KEY, JWT_ALGORITHM
+
+# 🔐 Config (Phase 0: loaded from environment, never hardcoded)
+SECRET_KEY = JWT_SECRET_KEY
+ALGORITHM = JWT_ALGORITHM
 
 # 🔹 Simple Bearer security
 security = HTTPBearer()

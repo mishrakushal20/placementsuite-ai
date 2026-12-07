@@ -1,25 +1,31 @@
+"""
+Interview routes — thin API layer over InterviewEngine.
+
+No business logic about what happens next in an interview lives here.
+Every route does the same three things: authenticate/authorize, call
+one InterviewEngine method, and serialize its InterviewTransitionResult
+into the JSON shape the existing frontend already expects. See
+services/interview_engine.py for the actual state machine.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
+from typing import Optional
 
 from db.database import SessionLocal
-from db.models import User, InterviewSession, InterviewQuestion
+from db.models import User
 from core.auth import get_current_user
 
-from db.models import QuestionBank
-from services.question_service import generate_question
-from services.evaluation_service import evaluate_answer
-from services.adaptive_engine import get_next_difficulty
-from services.question_service import get_next_question
-from services.followup_service import generate_followup
-from services.resume_service import get_latest_resume, generate_resume_questions
-from services.weakness_service import save_weak_area, extract_topic
-from services.weakness_service import get_user_weak_areas, get_top_weak_topic
-from services.validation_service import (
-    is_gibberish,
-    is_meaningless_answer
+from services.interview_engine import (
+    InterviewEngine,
+    InterviewTransitionResult,
+    TransitionType,
+    EngineError,
+    EngineErrorCode,
+    get_owned_session,
 )
-
+from services.evaluation_models import EvaluationResult
 
 
 router = APIRouter(
@@ -28,7 +34,6 @@ router = APIRouter(
 )
 
 
-# 🔹 DB session
 def get_db():
     db = SessionLocal()
     try:
@@ -37,7 +42,6 @@ def get_db():
         db.close()
 
 
-# 🔹 Request models
 class InterviewStart(BaseModel):
     role: str
     company: str
@@ -49,6 +53,116 @@ class SubmitAnswer(BaseModel):
     answer: str
 
 
+def _get_current_db_user(db: Session, email: str) -> User:
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+def _raise_for_engine_error(e: EngineError):
+    if e.code == EngineErrorCode.NOT_FOUND:
+        raise HTTPException(status_code=404, detail=e.message)
+    if e.code == EngineErrorCode.ALREADY_ANSWERED:
+        raise HTTPException(status_code=409, detail=e.message)
+    raise HTTPException(status_code=400, detail=e.message)  # pragma: no cover
+
+
+def _serialize_evaluation(evaluation: Optional[EvaluationResult]) -> Optional[dict]:
+    """Additive structured evaluation summary. This key is new in this
+    milestone — existing consumers that only read "score"/"feedback"
+    are unaffected; this is purely extra information for consumers that
+    want it. See docs/EVALUATION_ENGINE.md."""
+    if evaluation is None:
+        return None
+
+    return {
+        "strategy": evaluation.strategy_name,
+        "confidence": evaluation.confidence,
+        "detected_concepts": evaluation.detected_concepts,
+        "partially_detected_concepts": evaluation.partially_detected_concepts,
+        "missing_concepts": evaluation.missing_concepts,
+        "strengths": evaluation.strengths,
+        "improvement_areas": evaluation.improvement_areas,
+        "model_answer": evaluation.model_answer,
+        "dimensions": {
+            dim.value: {
+                "status": score.status.value,
+                "value": score.value,
+                "rationale": score.rationale,
+            }
+            for dim, score in evaluation.dimensions.items()
+        },
+    }
+
+
+def _serialize_transition(result: InterviewTransitionResult) -> dict:
+    """Maps the engine's canonical result onto the exact JSON shapes the
+    pre-InterviewEngine /interview/answer route returned, so the wire
+    contract (and therefore the existing frontend and Phase 0/1 tests)
+    does not change even though the implementation moved. The
+    "evaluation" key (see _serialize_evaluation) is purely additive."""
+
+    if result.transition_type == TransitionType.RETRY:
+        return {
+            "score": result.score,
+            "feedback": result.feedback,
+            "completed": False,
+            "question_id": result.question_id,
+        }
+
+    if result.transition_type == TransitionType.FOLLOW_UP:
+        body = {
+            "score": result.score,
+            "feedback": result.feedback,
+            "follow_up": result.follow_up_text,
+            "follow_up_question_id": result.follow_up_question_id,
+            "parent_question_id": result.parent_question_id,
+            "question_id": result.question_id,
+            "completed": False,
+        }
+        evaluation = _serialize_evaluation(result.evaluation)
+        if evaluation is not None:
+            body["evaluation"] = evaluation
+        return body
+
+    if result.transition_type == TransitionType.NEXT_QUESTION:
+        body = {
+            "score": result.score,
+            "feedback": result.feedback,
+            "next_question": result.next_question_text,
+            "next_question_id": result.next_question_id,
+            "completed": False,
+        }
+        evaluation = _serialize_evaluation(result.evaluation)
+        if evaluation is not None:
+            body["evaluation"] = evaluation
+        return body
+
+    if result.transition_type == TransitionType.COMPLETED:
+        body = {"completed": True}
+        if result.score is not None:
+            body["score"] = result.score
+        if result.feedback is not None:
+            body["feedback"] = result.feedback
+        if result.message is not None:
+            body["message"] = result.message
+        if result.score is None and result.feedback is None and result.question_id is not None:
+            # The "session already completed" safe-response case: no
+            # evaluation happened, so give the caller back the question
+            # id they asked about instead of score/feedback.
+            body["question_id"] = result.question_id
+        evaluation = _serialize_evaluation(result.evaluation)
+        if evaluation is not None:
+            body["evaluation"] = evaluation
+        return body
+
+    # STAGE_TRANSITION isn't surfaced via /answer in this milestone —
+    # every current stage change happens as part of a COMPLETED
+    # transition (see InterviewEngine._complete).
+    return {"completed": result.completed}  # pragma: no cover
+
+
 # 🚀 Start Interview
 @router.post("/start")
 def start_interview(
@@ -56,373 +170,39 @@ def start_interview(
     db: Session = Depends(get_db),
     current_user: str = Depends(get_current_user)
 ):
+    db_user = _get_current_db_user(db, current_user)
+    engine = InterviewEngine(db)
 
-    db_user = db.query(User).filter(User.email == current_user).first()
-
-    if not db_user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    # 🔥 create session
-    new_session = InterviewSession(
-        user_id=db_user.id,
-        role=interview.role,
-        company=interview.company,
-        current_stage="intro",
-        asked_questions=""
-    )
-
-    db.add(new_session)
-    db.commit()
-    db.refresh(new_session)
-
-    # 🔥 resume + weakness
-    resume = get_latest_resume(db, db_user.id)
-
-    weak_areas = get_user_weak_areas(db, db_user.id)
-    #top_topic = get_top_weak_topic(weak_areas)
-
-    asked_questions = []
-
-    # 🔥 ONLY SOMETIMES USE WEAK TOPIC
-    use_weak_topic = (
-        top_topic and
-        len(weak_areas) >= 3
-    )
-
-    # 🔥 STEP 1 = weak topic
-    if use_weak_topic:
-
-        question_data = generate_question(
-            db=db,
-            role=interview.role,
-            difficulty="medium",
-            asked_questions=asked_questions,
-            topic=top_topic
-        )
-
-        if question_data:
-            question_text = question_data["question"]
-            expected_keywords = question_data["keywords"]
-            difficulty = question_data["difficulty"]
-
-        else:
-            question_text = f"Explain {top_topic} in detail."
-            expected_keywords = None
-            difficulty = "medium"
-
-    # 🔥 STEP 2 = resume
-    elif resume:
-
-        questions = generate_resume_questions(resume.content)
-
-        question_text = questions[0]
-
-        expected_keywords = None
-        difficulty = "medium"
-
-    # 🔥 STEP 3 = normal DB
-    else:
-
-        question_data = generate_question(
-            db=db,
-            role=interview.role,
-            difficulty=interview.difficulty,
-            asked_questions=asked_questions
-        )
-
-        if not question_data:
-            raise HTTPException(
-                status_code=404,
-                detail="No questions found"
-            )
-
-        question_text = question_data["question"]
-        expected_keywords = question_data["keywords"]
-        difficulty = question_data["difficulty"]
-
-    # 🔥 save asked question
-    new_session.asked_questions = question_text
-
-    # 🔥 store question
-    new_question = InterviewQuestion(
-        session_id=new_session.id,
-        question_text=question_text,
-        expected_keywords=expected_keywords,
-        difficulty=difficulty
-    )
-
-    db.add(new_question)
-
-    db.commit()
-    db.refresh(new_question)
+    try:
+        result = engine.start(db_user, interview.role, interview.company, interview.difficulty)
+    except EngineError as e:
+        _raise_for_engine_error(e)
 
     return {
         "message": "Interview session started",
-        "session_id": new_session.id,
-        "question_id": new_question.id,
-        "question": question_text
+        "session_id": result.session_id,
+        "question_id": result.next_question_id,
+        "question": result.next_question_text,
     }
 
 
-# 🧠 Submit Answer
+# 🧠 Submit Answer — the canonical interview transition endpoint.
 @router.post("/answer")
 def submit_answer(
     data: SubmitAnswer,
     db: Session = Depends(get_db),
     current_user: str = Depends(get_current_user)
 ):
+    db_user = _get_current_db_user(db, current_user)
+    engine = InterviewEngine(db)
 
-    # 🔍 GET QUESTION
-    question = db.query(InterviewQuestion).filter(
-        InterviewQuestion.id == data.question_id
-    ).first()
+    try:
+        result = engine.process_answer(db_user, data.question_id, data.answer)
+    except EngineError as e:
+        _raise_for_engine_error(e)
 
-    if not question:
-        raise HTTPException(status_code=404, detail="Question not found")
+    return _serialize_transition(result)
 
-    # 🧠 GET SESSION
-    session = db.query(InterviewSession).filter(
-        InterviewSession.id == question.session_id
-    ).first()
-
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    # 💾 SAVE ANSWER
-    question.answer_text = data.answer
-
-    # 🔥 GARBAGE DETECTION
-
-    if is_gibberish(data.answer):
-
-        session.failure_count += 1
-        db.commit()
-
-        return {
-            "score": 0,
-            "feedback": f"Your answer looks meaningless or random. Failed Attempts: {session.failure_count}/3",
-            "completed": False,
-            "question_id": question.id
-        }
-
-    if is_meaningless_answer(data.answer):
-
-        session.failure_count += 1
-        db.commit()
-
-        return {
-            "score": 1,
-            "feedback": f"Your answer is too short. Failed Attempts: {session.failure_count}/3",
-            "completed": False,
-            "question_id": question.id
-        }
-    
-    # 🧠 EVALUATE ANSWER
-    score, feedback = evaluate_answer(
-        data.answer,
-        question.expected_keywords,
-        question.difficulty
-    )
-
-    question.score = score
-
-     # 🔥 RESET FAILURE COUNT IF GOOD ANSWER
-
-    if score >= 5:
-        session.failure_count = 0
-        db.commit()
-
-    # 🔥 WEAK AREA TRACKING
-    if score < 5:
-
-        topic = extract_topic(question.question_text)
-
-        save_weak_area(
-            db,
-            session.user_id,
-            topic,
-            score
-        )
-
-    # 🧠 UPDATE CONTEXT MEMORY
-    previous_context = session.context or ""
-
-    new_context = (
-        previous_context +
-        f"\nQ: {question.question_text}\nA: {data.answer}"
-    )
-
-    session.context = new_context
-
-        # 🔥 TOO MANY FAILURES
-
-    if session.failure_count >= 3:
-
-        session.failure_count = 0
-
-        db.commit()
-
-        # 🔥 fallback questions
-        fallback_questions = db.query(QuestionBank).filter(
-            QuestionBank.role == session.role
-        ).all()
-
-        if not fallback_questions:
-
-            return {
-                "score": score,
-                "feedback": "No questions available",
-                "completed": True
-            }
-
-        import random
-
-        selected = random.choice(fallback_questions)
-
-        # 🔥 save new question
-        new_question = InterviewQuestion(
-            session_id=session.id,
-            question_text=selected.question_text,
-            expected_keywords=selected.expected_keywords,
-            difficulty=selected.difficulty,
-            order_number=session.current_question + 1
-        )
-
-        db.add(new_question)
-
-        session.current_question += 1
-
-        db.commit()
-
-        db.refresh(new_question)
-
-        return {
-            "score": score,
-            "feedback": "You seem to be struggling with this topic. Let's switch to another question.",
-            "next_question": selected.question_text,
-            "next_question_id": new_question.id,
-            "completed": False
-        }
-
-    db.commit()
-
-    # 🔥 FOLLOW-UP LOGIC
-    followup = generate_followup(
-        data.answer,
-        score,
-        session.context
-    )
-
-    # 🔥 ONLY ASK FOLLOW-UP FOR WEAK ANSWERS
-    if followup and score < 5:
-
-        return {
-            "score": score,
-            "feedback": feedback,
-            "follow_up": followup,
-            "question_id": question.id,
-            "completed": False
-        }
-
-    # 🔥 INTERVIEW COMPLETE CHECK
-    if session.current_question >= session.total_questions:
-
-        session.status = "completed"
-
-        db.commit()
-
-        return {
-            "score": score,
-            "feedback": feedback,
-            "completed": True,
-            "message": "Interview completed 🎉"
-        }
-
-    # 🔥 ADAPTIVE DIFFICULTY
-    if score >= 8:
-        next_difficulty = "hard"
-
-    elif score >= 5:
-        next_difficulty = "medium"
-
-    else:
-        next_difficulty = "easy"
-
-    # 🔥 GET ASKED QUESTIONS
-    asked_questions = []
-
-    if session.asked_questions:
-
-        asked_questions = session.asked_questions.split("|||")
-
-    # 🔥 GET WEAK AREAS
-    weak_areas = get_user_weak_areas(
-        db,
-        session.user_id
-    )
-
-    top_topic = get_top_weak_topic(weak_areas)
-
-    use_topic = None
-
-    # 🔥 SOMETIMES USE WEAK TOPIC
-    import random
-
-    if top_topic and random.randint(1, 3) == 1:
-        use_topic = top_topic
-
-    # 🔥 SMART NEXT QUESTION
-    question_data = get_next_question(
-        db=db,
-        role=session.role,
-        difficulty=next_difficulty,
-        asked_questions=asked_questions,
-        topic=use_topic
-    )
-
-    if not question_data:
-
-        return {
-            "score": score,
-            "feedback": feedback,
-            "completed": True,
-            "message": "No more questions available"
-        }
-
-    # 🔥 SAVE NEXT QUESTION
-    new_question = InterviewQuestion(
-        session_id=session.id,
-        question_text=question_data["question"],
-        expected_keywords=question_data["keywords"],
-        difficulty=question_data["difficulty"],
-        order_number=session.current_question + 1
-    )
-
-    db.add(new_question)
-
-    # 🔥 UPDATE MEMORY
-    asked_questions.append(
-        question_data["question"]
-    )
-
-    session.asked_questions = "|||".join(
-        asked_questions
-    )
-
-    # 🔥 UPDATE SESSION
-    session.current_question += 1
-
-    db.commit()
-
-    db.refresh(new_question)
-
-    return {
-        "score": score,
-        "feedback": feedback,
-        "next_question": question_data["question"],
-        "next_question_id": new_question.id,
-        "completed": False
-    }
 
 @router.post("/next")
 def next_question(
@@ -430,88 +210,121 @@ def next_question(
     db: Session = Depends(get_db),
     current_user: str = Depends(get_current_user)
 ):
+    """
+    DEPRECATED: /interview/answer (via InterviewEngine) is the canonical
+    interview-transition path. This route has zero known callers (see
+    docs/PHASE0_PHASE1_REPORT.md, "Callers of /interview/next audit").
 
-    # 🔍 find session
-    session = db.query(InterviewSession).filter(
-        InterviewSession.id == session_id
-    ).first()
+    It no longer contains its own state-machine logic — it delegates to
+    InterviewEngine.legacy_advance_deprecated, the one place that logic
+    now lives, so there is exactly one implementation of "pick a next
+    question", not two competing ones.
+    """
+    import logging
+    logging.getLogger("placementsuite.interview").warning(
+        "Deprecated endpoint /interview/next called for session_id=%s.",
+        session_id,
+    )
 
-    if not session:
-        raise HTTPException(
-            status_code=404,
-            detail="Interview session not found"
-        )
+    db_user = _get_current_db_user(db, current_user)
+    engine = InterviewEngine(db)
 
-    # 🔥 interview complete
-    if session.current_question >= session.total_questions:
-        session.status = "completed"
+    try:
+        result = engine.legacy_advance_deprecated(db_user, session_id)
+    except EngineError as e:
+        _raise_for_engine_error(e)
 
-        db.commit()
-
+    if result.completed:
         return {
-            "message": "Interview completed",
-            "session_id": session.id
+            "message": result.message or "Interview completed",
+            "session_id": result.session_id,
         }
 
-    # 🔥 asked question memory
-    asked_questions = []
+    return {
+        "session_id": result.session_id,
+        "question_id": result.next_question_id,
+        "question": result.next_question_text,
+        "difficulty": result.next_question_difficulty,
+    }
 
-    if session.asked_questions:
-        asked_questions = session.asked_questions.split("|||")
 
-    # 🔥 current difficulty
-    difficulty = "easy"
+@router.get("/sessions")
+def list_sessions(
+    db: Session = Depends(get_db),
+    current_user: str = Depends(get_current_user)
+):
+    """The signed-in user's interview history, newest first. Powers the
+    dashboard; read-only, no state transitions."""
+    from db.models import InterviewSession, InterviewQuestion
 
-    # 🔥 weak topic support
-    topic = None
-
-    if session.current_stage == "weak_area":
-        topic = session.context
-
-    # 🔥 generate next question
-    question_data = generate_question(
-        db=db,
-        role=session.role,
-        difficulty=difficulty,
-        asked_questions=asked_questions,
-        topic=topic
+    db_user = _get_current_db_user(db, current_user)
+    sessions = (
+        db.query(InterviewSession)
+        .filter(InterviewSession.user_id == db_user.id)
+        .order_by(InterviewSession.id.desc())
+        .limit(50)
+        .all()
     )
 
-    if not question_data:
-        raise HTTPException(
-            status_code=404,
-            detail="No questions found"
-        )
+    result = []
+    for s in sessions:
+        scored = [
+            q.score for q in db.query(InterviewQuestion)
+            .filter(InterviewQuestion.session_id == s.id).all()
+            if q.score is not None
+        ]
+        result.append({
+            "session_id": s.id,
+            "role": s.role,
+            "company": s.company,
+            "status": s.status,
+            "answered": len(scored),
+            "average_score": round(sum(scored) / len(scored), 2) if scored else None,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+        })
+    return {"sessions": result}
 
-    # 🔥 save asked question memory
-    asked_questions.append(question_data["question"])
 
-    session.asked_questions = "|||".join(asked_questions)
+@router.get("/session/{session_id}")
+def session_detail(
+    session_id: int,
+    db: Session = Depends(get_db),
+    current_user: str = Depends(get_current_user)
+):
+    """Question-by-question review of one of the user's own sessions."""
+    from db.models import InterviewQuestion
 
-    # 🔥 increase question counter
-    session.current_question += 1
+    db_user = _get_current_db_user(db, current_user)
+    try:
+        session = get_owned_session(db, session_id, db_user.id)
+    except EngineError as e:
+        _raise_for_engine_error(e)
 
-    # 🔥 save question
-    new_question = InterviewQuestion(
-        session_id=session.id,
-        order_number=session.current_question,
-        question_text=question_data["question"],
-        expected_keywords=question_data["keywords"],
-        difficulty=question_data["difficulty"]
+    questions = (
+        db.query(InterviewQuestion)
+        .filter(InterviewQuestion.session_id == session_id)
+        .order_by(InterviewQuestion.id.asc())
+        .all()
     )
-
-    db.add(new_question)
-
-    db.commit()
-    db.refresh(new_question)
-
     return {
         "session_id": session.id,
-        "question_number": session.current_question,
-        "question_id": new_question.id,
-        "question": new_question.question_text,
-        "difficulty": question_data["difficulty"]
+        "role": session.role,
+        "company": session.company,
+        "status": session.status,
+        "total_questions": session.total_questions,
+        "questions": [
+            {
+                "question_id": q.id,
+                "question": q.question_text,
+                "answer": q.answer_text,
+                "score": q.score,
+                "difficulty": q.difficulty,
+                "is_followup": bool(q.is_followup),
+            }
+            for q in questions
+        ],
     }
+
 
 @router.get("/complete")
 def complete_interview(
@@ -519,13 +332,21 @@ def complete_interview(
     db: Session = Depends(get_db),
     current_user: str = Depends(get_current_user)
 ):
+    """
+    Report retrieval, not a state transition — left as Phase 1 (with its
+    ownership check and scored-questions-only fix) rather than folded
+    into InterviewEngine. Report generation belongs to ReportService per
+    the documented service boundaries; this inline version is flagged as
+    remaining technical debt in docs/PHASE2_INTERVIEW_ENGINE_REPORT.md.
+    """
+    from db.models import InterviewQuestion  # local import: report-only concern
 
-    session = db.query(InterviewSession).filter(
-        InterviewSession.id == session_id
-    ).first()
+    db_user = _get_current_db_user(db, current_user)
 
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    try:
+        session = get_owned_session(db, session_id, db_user.id)
+    except EngineError as e:
+        _raise_for_engine_error(e)
 
     questions = db.query(InterviewQuestion).filter(
         InterviewQuestion.session_id == session_id
@@ -534,20 +355,22 @@ def complete_interview(
     if not questions:
         raise HTTPException(status_code=404, detail="No questions found")
 
-    total_score = sum([q.score or 0 for q in questions])
-    avg_score = total_score / len(questions)
+    scored_questions = [q for q in questions if q.score is not None]
 
-    # 🧠 strong & weak areas
+    total_score = sum(q.score for q in scored_questions)
+    avg_score = (
+        total_score / len(scored_questions) if scored_questions else 0
+    )
+
     strong = []
     weak = []
 
-    for q in questions:
+    for q in scored_questions:
         if q.score >= 7:
             strong.append(q.question_text)
         else:
             weak.append(q.question_text)
 
-    # 🎯 performance level
     if avg_score >= 8:
         level = "Advanced"
     elif avg_score >= 5:
@@ -555,7 +378,6 @@ def complete_interview(
     else:
         level = "Beginner"
 
-    # update session status
     session.status = "completed"
     db.commit()
 

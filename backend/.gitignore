@@ -1,5 +1,7 @@
-__pycache__/
-*.pyc
-.env
-venv/
-.env/
+.pytest_cache/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+.env.*
+!.env.example

@@ -1,0 +1,36 @@
+
+# Dependencies
+node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Databases and local artifacts
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Backups
+backend/db_backups/
+
+# Build outputs
+frontend/build/
+dist/
+
+# OS files
+.DS_Store
+Thumbs.db

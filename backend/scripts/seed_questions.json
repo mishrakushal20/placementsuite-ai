@@ -1,0 +1,415 @@
+[
+  {
+    "question_text": "What is the difference between an array and a linked list?",
+    "role": "software engineer",
+    "difficulty": "easy",
+    "expected_keywords": "array,linked list,contiguous,pointer,access,insertion"
+  },
+  {
+    "question_text": "Explain the four pillars of object-oriented programming.",
+    "role": "software engineer",
+    "difficulty": "easy",
+    "expected_keywords": "encapsulation,inheritance,polymorphism,abstraction,class,object"
+  },
+  {
+    "question_text": "What is the difference between a stack and a queue?",
+    "role": "software engineer",
+    "difficulty": "easy",
+    "expected_keywords": "stack,queue,LIFO,FIFO,push,pop,enqueue,dequeue"
+  },
+  {
+    "question_text": "What is a primary key and how is it different from a foreign key?",
+    "role": "software engineer",
+    "difficulty": "easy",
+    "expected_keywords": "primary key,foreign key,unique,null,relationship,table",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "What is the difference between a process and a thread?",
+    "role": "software engineer",
+    "difficulty": "easy",
+    "expected_keywords": "process,thread,memory,shared,context switch,concurrency"
+  },
+  {
+    "question_text": "What is Big-O notation and why does it matter?",
+    "role": "software engineer",
+    "difficulty": "easy",
+    "expected_keywords": "time complexity,space complexity,worst case,growth,input size,scalability"
+  },
+  {
+    "question_text": "What is the difference between a Python list and a tuple?",
+    "role": "software engineer",
+    "difficulty": "easy",
+    "expected_keywords": "list,tuple,mutable,immutable,hashable,performance",
+    "topic": "Python"
+  },
+  {
+    "question_text": "Explain how a hash map works and how collisions are handled.",
+    "role": "software engineer",
+    "difficulty": "medium",
+    "expected_keywords": "hash function,bucket,collision,chaining,open addressing,load factor"
+  },
+  {
+    "question_text": "What is normalization in databases? Explain up to 3NF.",
+    "role": "software engineer",
+    "difficulty": "medium",
+    "expected_keywords": "normalization,redundancy,1NF,2NF,3NF,dependency,anomaly",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "Explain the difference between INNER JOIN, LEFT JOIN and FULL OUTER JOIN.",
+    "role": "software engineer",
+    "difficulty": "medium",
+    "expected_keywords": "inner join,left join,full outer join,null,matching rows,unmatched",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "What is a deadlock? What are the conditions for it and how can it be prevented?",
+    "role": "software engineer",
+    "difficulty": "medium",
+    "expected_keywords": "deadlock,mutual exclusion,hold and wait,no preemption,circular wait,prevention"
+  },
+  {
+    "question_text": "What happens when you type a URL into a browser and press Enter?",
+    "role": "software engineer",
+    "difficulty": "medium",
+    "expected_keywords": "DNS,TCP,HTTP,server,response,rendering,IP address"
+  },
+  {
+    "question_text": "Explain decorators and generators in Python.",
+    "role": "software engineer",
+    "difficulty": "medium",
+    "expected_keywords": "decorator,wrapper,function,generator,yield,lazy,iterator",
+    "topic": "Python"
+  },
+  {
+    "question_text": "Explain ACID properties and how isolation levels prevent dirty, non-repeatable and phantom reads.",
+    "role": "software engineer",
+    "difficulty": "hard",
+    "expected_keywords": "atomicity,consistency,isolation,durability,dirty read,phantom,serializable",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "Design a URL shortener. Discuss the data model, ID generation, caching and scaling.",
+    "role": "software engineer",
+    "difficulty": "hard",
+    "expected_keywords": "hash,base62,database,cache,collision,redirect,scaling,read heavy"
+  },
+  {
+    "question_text": "Compare BFS and DFS. When would you choose each, and what are their complexities?",
+    "role": "software engineer",
+    "difficulty": "hard",
+    "expected_keywords": "BFS,DFS,queue,stack,shortest path,O(V+E),graph"
+  },
+  {
+    "question_text": "How does garbage collection work, and what is the difference between reference counting and tracing GC?",
+    "role": "software engineer",
+    "difficulty": "hard",
+    "expected_keywords": "reference counting,mark and sweep,cycle,heap,generation,pause"
+  },
+  {
+    "question_text": "What is a REST API and what are the main HTTP methods?",
+    "role": "backend",
+    "difficulty": "easy",
+    "expected_keywords": "REST,GET,POST,PUT,DELETE,stateless,resource,endpoint"
+  },
+  {
+    "question_text": "What is the difference between authentication and authorization?",
+    "role": "backend",
+    "difficulty": "easy",
+    "expected_keywords": "authentication,authorization,identity,permission,token,role"
+  },
+  {
+    "question_text": "What is an API endpoint?",
+    "role": "backend",
+    "difficulty": "easy",
+    "expected_keywords": "endpoint,URL,request,response,HTTP,resource"
+  },
+  {
+    "question_text": "What is the difference between SQL and NoSQL databases?",
+    "role": "backend",
+    "difficulty": "easy",
+    "expected_keywords": "SQL,NoSQL,schema,relational,document,scalability,ACID",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "What are HTTP status codes? Explain 200, 400, 401, 404 and 500.",
+    "role": "backend",
+    "difficulty": "easy",
+    "expected_keywords": "status code,200,400,401,404,500,client error,server error"
+  },
+  {
+    "question_text": "What is JSON and why is it widely used in APIs?",
+    "role": "backend",
+    "difficulty": "easy",
+    "expected_keywords": "JSON,key value,lightweight,parse,serialization,human readable"
+  },
+  {
+    "question_text": "How does JWT authentication work and what are its security pitfalls?",
+    "role": "backend",
+    "difficulty": "medium",
+    "expected_keywords": "JWT,header,payload,signature,expiry,secret,stateless,revocation"
+  },
+  {
+    "question_text": "What is a database index and when can it hurt performance?",
+    "role": "backend",
+    "difficulty": "medium",
+    "expected_keywords": "index,B-tree,lookup,write overhead,selective,query plan,storage",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "Explain the N+1 query problem and how to fix it.",
+    "role": "backend",
+    "difficulty": "medium",
+    "expected_keywords": "N+1,lazy loading,join,eager loading,batch,ORM,query count",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "What is caching? Explain cache invalidation strategies.",
+    "role": "backend",
+    "difficulty": "medium",
+    "expected_keywords": "cache,TTL,invalidation,write through,LRU,Redis,stale"
+  },
+  {
+    "question_text": "What is the difference between synchronous and asynchronous programming in a backend?",
+    "role": "backend",
+    "difficulty": "medium",
+    "expected_keywords": "synchronous,asynchronous,blocking,event loop,async await,concurrency,I/O"
+  },
+  {
+    "question_text": "How do you handle rate limiting in an API?",
+    "role": "backend",
+    "difficulty": "medium",
+    "expected_keywords": "rate limit,token bucket,429,IP,user,window,throttle"
+  },
+  {
+    "question_text": "Explain the CAP theorem and how it influences database choice.",
+    "role": "backend",
+    "difficulty": "hard",
+    "expected_keywords": "consistency,availability,partition tolerance,trade-off,CP,AP,distributed"
+  },
+  {
+    "question_text": "How would you design a scalable notification service?",
+    "role": "backend",
+    "difficulty": "hard",
+    "expected_keywords": "queue,worker,retry,idempotency,fan-out,rate limit,scaling,delivery"
+  },
+  {
+    "question_text": "How do you make an API idempotent and why does it matter for payments?",
+    "role": "backend",
+    "difficulty": "hard",
+    "expected_keywords": "idempotency key,retry,duplicate,POST,payment,safe,deduplicate"
+  },
+  {
+    "question_text": "Explain database sharding versus replication and the trade-offs of each.",
+    "role": "backend",
+    "difficulty": "hard",
+    "expected_keywords": "sharding,replication,partition key,read replica,consistency,hotspot,failover",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "What is the difference between let, const and var in JavaScript?",
+    "role": "frontend",
+    "difficulty": "easy",
+    "expected_keywords": "let,const,var,scope,hoisting,block,reassign"
+  },
+  {
+    "question_text": "What is the CSS box model?",
+    "role": "frontend",
+    "difficulty": "easy",
+    "expected_keywords": "content,padding,border,margin,box-sizing,width,height"
+  },
+  {
+    "question_text": "What is the virtual DOM in React?",
+    "role": "frontend",
+    "difficulty": "easy",
+    "expected_keywords": "virtual DOM,diffing,reconciliation,real DOM,render,performance"
+  },
+  {
+    "question_text": "What is the difference between props and state in React?",
+    "role": "frontend",
+    "difficulty": "easy",
+    "expected_keywords": "props,state,immutable,component,re-render,parent,useState"
+  },
+  {
+    "question_text": "What are semantic HTML elements and why are they important?",
+    "role": "frontend",
+    "difficulty": "easy",
+    "expected_keywords": "semantic,accessibility,SEO,header,nav,article,screen reader"
+  },
+  {
+    "question_text": "What is the difference between == and === in JavaScript?",
+    "role": "frontend",
+    "difficulty": "easy",
+    "expected_keywords": "equality,strict,type coercion,value,type,loose"
+  },
+  {
+    "question_text": "Explain closures in JavaScript with an example.",
+    "role": "frontend",
+    "difficulty": "medium",
+    "expected_keywords": "closure,lexical scope,inner function,outer variable,private,callback"
+  },
+  {
+    "question_text": "How does the JavaScript event loop work?",
+    "role": "frontend",
+    "difficulty": "medium",
+    "expected_keywords": "event loop,call stack,callback queue,microtask,promise,async,single thread"
+  },
+  {
+    "question_text": "Explain useEffect and its dependency array.",
+    "role": "frontend",
+    "difficulty": "medium",
+    "expected_keywords": "useEffect,side effect,dependency array,cleanup,mount,re-run,stale"
+  },
+  {
+    "question_text": "What is the difference between flexbox and CSS grid?",
+    "role": "frontend",
+    "difficulty": "medium",
+    "expected_keywords": "flexbox,grid,one dimension,two dimensions,alignment,layout,row column"
+  },
+  {
+    "question_text": "How do you optimise the performance of a React application?",
+    "role": "frontend",
+    "difficulty": "medium",
+    "expected_keywords": "memo,useMemo,useCallback,lazy loading,code splitting,key,virtualization"
+  },
+  {
+    "question_text": "What is CORS and why does the browser enforce it?",
+    "role": "frontend",
+    "difficulty": "medium",
+    "expected_keywords": "CORS,origin,preflight,headers,same-origin policy,security,credentials"
+  },
+  {
+    "question_text": "Explain how browser rendering works: from HTML to pixels.",
+    "role": "frontend",
+    "difficulty": "hard",
+    "expected_keywords": "DOM,CSSOM,render tree,layout,paint,composite,reflow,critical path"
+  },
+  {
+    "question_text": "How would you design state management for a large React app? Compare context, Redux and server-state libraries.",
+    "role": "frontend",
+    "difficulty": "hard",
+    "expected_keywords": "context,Redux,store,server state,caching,re-render,selector,boilerplate"
+  },
+  {
+    "question_text": "What are XSS and CSRF, and how do you defend against each on the frontend?",
+    "role": "frontend",
+    "difficulty": "hard",
+    "expected_keywords": "XSS,CSRF,sanitize,escape,CSP,token,SameSite,cookie"
+  },
+  {
+    "question_text": "Explain promises, async/await and how you would handle errors and race conditions in API calls.",
+    "role": "frontend",
+    "difficulty": "hard",
+    "expected_keywords": "promise,async await,try catch,race condition,abort,cancel,Promise.all"
+  },
+  {
+    "question_text": "What is the difference between supervised and unsupervised learning?",
+    "role": "data",
+    "difficulty": "easy",
+    "expected_keywords": "supervised,unsupervised,labels,classification,clustering,regression",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "What is overfitting and how can you reduce it?",
+    "role": "data",
+    "difficulty": "easy",
+    "expected_keywords": "overfitting,training,generalize,validation,regularization,more data",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "What is the difference between WHERE and HAVING in SQL?",
+    "role": "data",
+    "difficulty": "easy",
+    "expected_keywords": "WHERE,HAVING,GROUP BY,aggregate,filter,rows,groups",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "What are mean, median and mode, and when would you prefer the median?",
+    "role": "data",
+    "difficulty": "easy",
+    "expected_keywords": "mean,median,mode,outlier,skewed,distribution"
+  },
+  {
+    "question_text": "What is a confusion matrix?",
+    "role": "data",
+    "difficulty": "easy",
+    "expected_keywords": "true positive,false positive,true negative,false negative,precision,recall,accuracy",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "What are Pandas DataFrames and how are they different from Python lists?",
+    "role": "data",
+    "difficulty": "easy",
+    "expected_keywords": "DataFrame,Series,column,index,vectorized,labelled,missing values",
+    "topic": "Python"
+  },
+  {
+    "question_text": "Explain precision, recall and F1 score. When is accuracy misleading?",
+    "role": "data",
+    "difficulty": "medium",
+    "expected_keywords": "precision,recall,F1,imbalanced,false positive,false negative,accuracy",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "What is the bias-variance trade-off?",
+    "role": "data",
+    "difficulty": "medium",
+    "expected_keywords": "bias,variance,underfitting,overfitting,complexity,generalization",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "Explain window functions in SQL with an example.",
+    "role": "data",
+    "difficulty": "medium",
+    "expected_keywords": "window function,OVER,PARTITION BY,ROW_NUMBER,RANK,running total",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "How do you handle missing values and outliers in a dataset?",
+    "role": "data",
+    "difficulty": "medium",
+    "expected_keywords": "missing,imputation,mean,drop,outlier,IQR,z-score,domain"
+  },
+  {
+    "question_text": "What is cross-validation and why use k-fold?",
+    "role": "data",
+    "difficulty": "medium",
+    "expected_keywords": "cross-validation,k-fold,train,validation,leakage,generalization,variance",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "What is the difference between bagging and boosting?",
+    "role": "data",
+    "difficulty": "medium",
+    "expected_keywords": "bagging,boosting,random forest,gradient boosting,variance,bias,ensemble",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "How would you explain overfitting to a non-technical stakeholder?",
+    "role": "data",
+    "difficulty": "hard",
+    "expected_keywords": "overfitting,training,generalize,validation,analogy,memorize",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "How would you design an A/B test and decide whether the result is statistically significant?",
+    "role": "data",
+    "difficulty": "hard",
+    "expected_keywords": "hypothesis,p-value,sample size,control,variant,power,significance,randomization"
+  },
+  {
+    "question_text": "Explain how gradient descent works and what goes wrong with the learning rate.",
+    "role": "data",
+    "difficulty": "hard",
+    "expected_keywords": "gradient,loss,learning rate,converge,diverge,local minimum,step",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "How do you detect and prevent data leakage in an ML pipeline?",
+    "role": "data",
+    "difficulty": "hard",
+    "expected_keywords": "data leakage,train test split,target leakage,pipeline,time,validation,preprocessing",
+    "topic": "Machine Learning"
+  }
+]

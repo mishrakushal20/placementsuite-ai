@@ -21,11 +21,16 @@ def get_db():
 
 # 👤 Profile Route
 @router.get("/profile")
-def profile(current_user: str = Depends(get_current_user)):
+def profile(
+    db: Session = Depends(get_db),
+    current_user: str = Depends(get_current_user)
+):
+    user = db.query(User).filter(User.email == current_user).first()
 
     return {
         "message": "Welcome to your profile",
-        "email": current_user
+        "email": current_user,
+        "name": user.name if user else None
     }
 
 
