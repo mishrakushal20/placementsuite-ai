@@ -11,7 +11,7 @@ const LINKS = [
 export function Nav({ route }) {
   const { isAuthed, user, logout } = useAuth();
   const inInterview = route === "interview";
-  const initial = (user && (user.name || user.email) || "?").trim().charAt(0).toUpperCase();
+  const initial = (user ? (user.name || user.email || "?") : "?").trim().charAt(0).toUpperCase();
 
   return (
     <header className="nav">
