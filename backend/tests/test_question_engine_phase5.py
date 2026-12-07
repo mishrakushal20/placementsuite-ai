@@ -292,13 +292,18 @@ CANARY = "S3cr3tPW-CANARY-9f3a"
 
 
 def _clean_env(url=None):
-    """Minimal environment for a fresh interpreter: no inherited
-    DATABASE_URL (and no .env exists in backend/), so config errors
-    are real."""
-    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
-    env.update(JWT_SECRET_KEY="x", ALLOWED_ORIGINS="http://localhost:3000")
+    """Clean application environment while preserving OS runtime variables."""
+    env = os.environ.copy()
+    env.pop("DATABASE_URL", None)
+
+    env.update(
+        JWT_SECRET_KEY="x",
+        ALLOWED_ORIGINS="http://localhost:3000"
+    )
+
     if url is not None:
         env["DATABASE_URL"] = url
+
     return env
 
 
