@@ -6,18 +6,26 @@ from routes import interview_routes
 from routes import profile_routes
 from routes import resume_routes
 
-
-
+from core.config import ALLOWED_ORIGINS
 from db.database import engine
 from db.models import Base
 
 
 app = FastAPI()
 
-# 🔥 CORS FIX
+# Phase 0: CORS now uses an explicit allow-list from ALLOWED_ORIGINS (env
+# var), instead of a wildcard combined with allow_credentials=True — that
+# combination is both spec-invalid and unsafe (any site could make
+# credentialed requests against this API).
+if not ALLOWED_ORIGINS:
+    raise RuntimeError(
+        "ALLOWED_ORIGINS is empty. Set it in your .env, e.g. "
+        "ALLOWED_ORIGINS=http://localhost:3000"
+    )
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # development ke liye
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

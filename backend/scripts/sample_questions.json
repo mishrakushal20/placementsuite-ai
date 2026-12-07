@@ -1,0 +1,28 @@
+[
+  {
+    "question_text": "Explain the difference between a Python list and a tuple.",
+    "role": "backend",
+    "difficulty": "easy",
+    "expected_keywords": "list,tuple,mutable,immutable",
+    "topic": "Python"
+  },
+  {
+    "question_text": "What is the difference between INNER JOIN and LEFT JOIN in SQL?",
+    "role": "backend",
+    "difficulty": "medium",
+    "expected_keywords": "inner,left,join,null,rows",
+    "topic": "SQL"
+  },
+  {
+    "question_text": "How would you explain overfitting to a non-technical stakeholder?",
+    "role": "data scientist",
+    "difficulty": "hard",
+    "expected_keywords": "overfitting,training,generalize,validation",
+    "topic": "Machine Learning"
+  },
+  {
+    "question_text": "What is an API endpoint?",
+    "role": "backend",
+    "difficulty": "easy"
+  }
+]

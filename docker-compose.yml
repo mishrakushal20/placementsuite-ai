@@ -1,0 +1,31 @@
+# Local full stack: Postgres + API.  Run the UI separately with
+#   cd frontend && npm install && npm start
+# Usage:
+#   cp backend/.env.example backend/.env   # then set JWT_SECRET_KEY (+ GEMINI_API_KEY)
+#   docker compose up --build
+#   docker compose exec api python -m scripts.import_questions_cli scripts/seed_questions.json --apply
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: placement
+      POSTGRES_PASSWORD: placement
+      POSTGRES_DB: placementsuite
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U placement -d placementsuite"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://placement:placement@db:5432/placementsuite
+      ALLOWED_ORIGINS: http://localhost:3000
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8000:8000"]
+
+volumes:
+  pgdata:
